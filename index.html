@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>亞東個人化中風護照</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* --- 基礎設定與變數 --- */
+        :root {
+            --primary-color: #00796B; 
+            --secondary-color: #E0F2F1; 
+            --bg-color: #F5F7FA;
+            --card-bg: #FFFFFF;
+            --text-main: #333333;
+            --text-muted: #666666;
+            --accent-color: #FF7043; 
+            --alert-color: #E53935;
+            --success-color: #4CAF50;
+            --warning-color: #FFB300;
+            --purple-color: #9C27B0; 
+            /* 期別專屬顏色 */
+            --phase1-color: #F44336; /* 住院期 */
+            --phase2-color: #2196F3; /* 出院準備 */
+            --phase3-color: #FF9800; /* 滿3個月 */
+            --phase4-color: #9C27B0; /* 滿6個月 */
+        }
+
+        /* 調整整體上方留白，配合變矮的標題列 */
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; margin: 0; padding: 0; background-color: var(--bg-color); color: var(--text-main); padding-top: 60px; padding-bottom: 80px; }
+
+        /* --- 頂部標題列 (高度調小) --- */
+        header { position: fixed; top: 0; left: 0; width: 100%; background-color: var(--primary-color); color: white; text-align: center; padding: 8px 10px; box-sizing: border-box; box-shadow: 0 2px 4px rgba(0,0,0,0.1); z-index: 1000; }
+        header h1 { margin: 0; font-size: 1.05rem; letter-spacing: 1px; }
+        header .subtitle { margin: 2px 0 0 0; font-size: 0.7rem; color: #B2DFDB; }
+
+        main { padding: 15px; display: flex; flex-direction: column; gap: 15px; }
+
+        /* --- 個人中風名片 --- */
+        .profile-card { background: linear-gradient(135deg, #ffffff 0%, var(--secondary-color) 100%); border-radius: 16px; padding: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.08); border: 1px solid #B2DFDB; }
+        .profile-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px dashed #B2DFDB; padding-bottom: 15px; }
+        .profile-info { display: flex; align-items: center; }
+        .profile-avatar { width: 50px; height: 50px; background-color: #CFD8DC; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 1.2rem; margin-right: 12px; border: 2px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .profile-title h2 { margin: 0 0 3px 0; font-size: 1.2rem; color: var(--primary-color); }
+        .sub-date { font-size: 0.75rem; color: var(--text-muted); }
+
+        /* 更新：超大發病天數徽章 */
+        .days-huge-badge { background-color: var(--accent-color); color: white; border-radius: 12px; padding: 8px; text-align: center; box-shadow: 0 4px 6px rgba(255, 112, 67, 0.3); display: flex; flex-direction: column; align-items: center; min-width: 70px; }
+        .days-huge-badge .days-num { font-size: 2rem; font-weight: 900; line-height: 1; margin: 2px 0; text-shadow: 1px 1px 2px rgba(0,0,0,0.2); }
+        .days-huge-badge .days-label { font-size: 0.6rem; opacity: 0.95; font-weight: bold; letter-spacing: 0.5px; white-space: nowrap; }
+
+        /* 更新：中風摘要編輯區塊 */
+        .detail-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .detail-header span { font-size: 0.85rem; font-weight: bold; color: var(--primary-color); }
+        .edit-btn { background: #ECEFF1; border: none; border-radius: 50%; width: 28px; height: 28px; display: flex; justify-content: center; align-items: center; cursor: pointer; color: #546E7A; box-shadow: 0 1px 3px rgba(0,0,0,0.1); transition: 0.2s; }
+        .edit-btn:active { background: #CFD8DC; }
+        .profile-details { display: grid; grid-template-columns: 1fr; gap: 8px; margin-bottom: 15px; background: rgba(255,255,255,0.6); padding: 10px; border-radius: 8px; }
+        .detail-item { display: flex; font-size: 0.85rem; }
+        .detail-item .label { color: var(--text-muted); min-width: 65px; font-weight: bold; }
+        .detail-item .value { color: var(--text-main); flex: 1; }
+
+        /* --- 更新：中風復原曲線區塊 --- */
+        .functional-status { background-color: rgba(255, 255, 255, 0.7); border-radius: 12px; padding: 15px 12px; margin-bottom: 5px; border: 1px solid #B2DFDB; }
+        .functional-status h4 { margin: 0 0 12px 0; font-size: 0.95rem; color: var(--primary-color); display: flex; justify-content: space-between; align-items: center; }
+        .functional-status h4 span { font-weight: normal; font-size: 0.7rem; color: white; background-color: #78909C; padding: 2px 6px; border-radius: 10px; }
+
+        .chart-toggle { display: flex; background-color: #ECEFF1; border-radius: 8px; padding: 4px; margin-bottom: 12px; }
+        .chart-toggle button { flex: 1; border: none; background: transparent; padding: 8px 4px; border-radius: 6px; font-size: 0.8rem; color: #78909C; cursor: pointer; transition: all 0.2s ease; font-weight: bold; }
+        .chart-toggle button.active-vas { background-color: white; color: var(--success-color); box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .chart-toggle button.active-eq5d { background-color: white; color: var(--purple-color); box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .chart-toggle button.active-mrs { background-color: white; color: var(--primary-color); box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+
+        .chart-wrapper { background: white; border: 1px solid #E0E0E0; border-radius: 8px; padding: 10px; margin-bottom: 0; box-shadow: 0 1px 3px rgba(0,0,0,0.02); animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        .chart-wrapper h5 { margin: 0 0 5px 0; font-size: 0.85rem; color: var(--text-main); display: flex; justify-content: space-between; }
+        .chart-container { position: relative; height: 140px; width: 100%; }
+
+        .eq-detail-section { margin-top: 15px; padding-top: 12px; border-top: 1px dashed #E0E0E0; }
+        .eq-detail-section h6 { margin: 0 0 8px 0; font-size: 0.8rem; color: var(--text-main); }
+        .eq-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+        .eq-tag { background-color: white; color: var(--text-muted); font-size: 0.75rem; padding: 6px 10px; border-radius: 20px; border: 1px solid #CFD8DC; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,0.05); transition: background-color 0.2s; }
+        .eq-tag:active { background-color: #F5F5F5; }
+        .eq-tag.issue { border-color: var(--warning-color); background-color: #FFF8E1; color: #F57F17; font-weight: bold; }
+
+        /* --- 主題導覽列 (位置配合 header 高度上移) --- */
+        .top-tabs { position: sticky; top: 58px; background-color: var(--bg-color); display: flex; overflow-x: auto; white-space: nowrap; z-index: 999; padding-bottom: 5px; margin: 0 -15px; padding: 0 15px; }
+        .top-tabs button { flex: 1; min-width: 85px; background: white; border: 1px solid #E0E0E0; padding: 10px 4px; font-size: 0.9rem; color: var(--text-muted); cursor: pointer; border-radius: 8px 8px 0 0; margin-right: 5px; }
+        .top-tabs button.active { color: var(--primary-color); background-color: var(--card-bg); border-bottom: 3px solid var(--primary-color); font-weight: bold; border-color: #E0E0E0 #E0E0E0 transparent #E0E0E0; }
+        
+        /* --- 折疊式階段清單 (Accordion) --- */
+        .category-menu { display: flex; flex-direction: column; gap: 12px; margin-top: 5px; }
+        
+        .phase-card { background-color: var(--card-bg); border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); overflow: hidden; position: relative; transition: all 0.3s ease; }
+
+        /* 更新：全彩標題列設計 */
+        .phase-header {
+            display: flex;
+            cursor: pointer;
+            color: white; /* 標題文字改為白色 */
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        .phase-sidebar {
+            width: 75px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            /* 圖示區塊加上微透明黑底，增加層次感 */
+            background-color: rgba(0,0,0,0.15); 
+            padding: 10px 5px;
+            text-align: center;
+            flex-shrink: 0;
+        }
+        .phase-sidebar .phase-icon { font-size: 1.6rem; margin-bottom: 4px; }
+        .phase-sidebar .phase-name { font-size: 0.8rem; font-weight: bold; line-height: 1.2; }
+        
+        /* 更新：目前階段標籤移至圖示下方 */
+        .current-label {
+            margin-top: 5px;
+            font-size: 0.6rem;
+            background-color: white;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: bold;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+            white-space: nowrap;
+        }
+
+        .header-content {
+            padding: 15px;
+            flex: 1;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .header-content h3 { margin: 0; font-size: 0.95rem; line-height: 1.3; }
+        .header-meta { display: flex; align-items: center; gap: 10px; }
+        
+        /* 箭頭動畫與顏色適應 */
+        .chevron { color: rgba(255,255,255,0.8); font-size: 0.9rem; transition: transform 0.3s ease; }
+        .phase-card.open .chevron { transform: rotate(180deg); }
+
+        /* 彩色底上的 Badge 樣式優化 */
+        .phase-header .badge { background-color: rgba(255,255,255,0.25); color: white; border: 1px solid rgba(255,255,255,0.4); padding: 4px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: bold; white-space: nowrap; box-shadow: none; }
+        .phase-header .badge.read { background-color: transparent; border: 1px dashed rgba(255,255,255,0.6); opacity: 0.9; }
+        .phase-header .badge.locked { background-color: rgba(0,0,0,0.1); border: none; color: rgba(255,255,255,0.6); }
+
+        /* 折疊的內容本體 */
+        .phase-body { display: none; background-color: #FAFAFA; padding: 10px; border-top: 1px solid rgba(0,0,0,0.05); }
+        .phase-card.open .phase-body { display: flex; flex-direction: column; gap: 8px; }
+
+        /* 內容清單項目 */
+        .sub-item { display: flex; align-items: center; background: white; padding: 12px; border-radius: 8px; text-decoration: none; border: 1px solid #ECEFF1; box-shadow: 0 1px 2px rgba(0,0,0,0.02); transition: background 0.2s; }
+        .sub-item:active { background: #F5F7FA; }
+        .sub-icon { margin-right: 12px; font-size: 1.2rem; }
+        .sub-text { flex: 1; font-size: 0.85rem; color: var(--text-main); line-height: 1.3; }
+        
+        /* 內容區塊內的 Badge 維持原樣 */
+        .sub-item .badge { background-color: var(--alert-color); color: white; padding: 3px 8px; border-radius: 12px; font-size: 0.7rem; font-weight: bold; white-space: nowrap; border: none; }
+        .sub-item .badge.read { background-color: var(--text-muted); opacity: 0.5; }
+
+        /* --- 底部導覽列 --- */
+        .bottom-nav { position: fixed; bottom: 0; left: 0; width: 100%; background-color: white; display: flex; justify-content: space-around; padding: 10px 0; box-shadow: 0 -2px 10px rgba(0,0,0,0.05); z-index: 1000; padding-bottom: env(safe-area-inset-bottom); }
+        .bottom-nav button { background: none; border: none; display: flex; flex-direction: column; align-items: center; color: var(--text-muted); font-size: 0.8rem; cursor: pointer; }
+        .bottom-nav button.active { color: var(--primary-color); }
+        .icon { font-size: 1.4rem; margin-bottom: 3px; }
+        .d-none { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>亞東個人化中風護照</h1>
+        <p class="subtitle">提供您或家屬中風6個月內照護需要的個別化資訊</p>
+    </header>
+
+    <main>
+        <section class="profile-card">
+            <div class="profile-header">
+                <div class="profile-info">
+                    <div class="profile-avatar">📷</div>
+                    <div class="profile-title">
+                        <h2>王大明</h2>
+                        <span class="sub-date">發病日: 2026/03/09</span>
+                    </div>
+                </div>
+                <div class="days-huge-badge">
+                    <span class="days-label">中風發病第</span>
+                    <span class="days-num">32</span>
+                    <span class="days-label">天</span>
+                </div>
+            </div>
+            
+            <div class="profile-details">
+                <div class="detail-header">
+                    <span>中風摘要</span>
+                    <button class="edit-btn" title="編輯資料">✏️</button>
+                </div>
+                <div class="detail-item"><span class="label">中風類型</span><span class="value">缺血性腦中風 (腦梗塞)</span></div>
+                <div class="detail-item"><span class="label">中風位置</span><span class="value">右側大腦動脈</span></div>
+                <div class="detail-item"><span class="label">發病症狀</span><span class="value">左側肢體無力、輕微口齒不清</span></div>
+                <div class="detail-item"><span class="label">主治醫師</span><span class="value" style="color: var(--primary-color); font-weight: bold;">陳明哲 醫師</span></div>
+            </div>
+
+            <div class="functional-status">
+                <h4>中風復原曲線 <span>動態追蹤</span></h4>
+                
+                <div class="chart-toggle">
+                    <button id="btn-vas" class="active-vas" onclick="switchChart('vas')">自覺健康(VAS)</button>
+                    <button id="btn-eq5d" onclick="switchChart('eq5d')">生活品質(EQ5D)</button>
+                    <button id="btn-mrs" onclick="switchChart('mrs')">失能程度(mRS)</button>
+                </div>
+
+                <div id="vas-wrapper" class="chart-wrapper">
+                    <h5>
+                        自覺整體健康 (0-100分)
+                        <span style="color: var(--success-color); font-weight: bold;">📈 越高越好</span>
+                    </h5>
+                    <div class="chart-container"><canvas id="vasChart"></canvas></div>
+                </div>
+
+                <div id="eq5d-wrapper" class="chart-wrapper d-none">
+                    <h5>
+                        生活品質評估 (總分 0-25分)
+                        <span style="color: var(--purple-color); font-weight: bold;">📈 越高越好</span>
+                    </h5>
+                    <div class="chart-container"><canvas id="eq5dChart"></canvas></div>
+                    
+                    <div class="eq-detail-section">
+                        <h6>最新五維度評估 (點擊查看衛教)</h6>
+                        <div class="eq-tags">
+                            <button class="eq-tag issue">行動: 些微困難</button>
+                            <button class="eq-tag">自理: 無困難</button>
+                            <button class="eq-tag issue">日常: 些微困難</button>
+                            <button class="eq-tag">疼痛: 無不適</button>
+                            <button class="eq-tag">焦慮: 無焦慮</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="mrs-wrapper" class="chart-wrapper d-none">
+                    <h5>
+                        失能與依賴程度 (mRS 0-6分)
+                        <span style="color: var(--primary-color); font-weight: bold;">📉 越低越好</span>
+                    </h5>
+                    <div class="chart-container"><canvas id="mrsChart"></canvas></div>
+                </div>
+            </div>
+        </section>
+
+        <nav class="top-tabs">
+            <button id="tab-btn-knowledge" class="active" onclick="switchTabContent('knowledge')">中風知識</button>
+            <button id="tab-btn-skills" onclick="switchTabContent('skills')">照護技術</button>
+            <button id="tab-btn-scales" onclick="switchTabContent('scales')">自評量表</button>
+        </nav>
+
+        <section class="category-menu" id="content-knowledge">
+            
+            <div class="phase-card open">
+                <div class="phase-header" style="background-color: var(--phase2-color);" onclick="toggleAccordion(this)">
+                    <div class="phase-sidebar">
+                        <div class="phase-icon">🏡</div>
+                        <div class="phase-name">出院準備</div>
+                        <div class="current-label" style="color: var(--phase2-color);">目前階段</div>
+                    </div>
+                    <div class="header-content">
+                        <h3>出院準備與居家銜接</h3>
+                        <div class="header-meta">
+                            <span class="badge">2 未讀</span>
+                            <span class="chevron">▼</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="phase-body">
+                    <a href="#" class="sub-item"><div class="sub-icon">💊</div><div class="sub-text">預防二次中風與用藥安全</div><div class="badge">未讀</div></a>
+                    <a href="#" class="sub-item"><div class="sub-icon">♿</div><div class="sub-text">長照 2.0 資源與輔具申請流程</div><div class="badge">未讀</div></a>
+                    <a href="#" class="sub-item"><div class="sub-icon">🚗</div><div class="sub-text">出院交通安排與復康巴士</div><div class="badge read">已讀</div></a>
+                </div>
+            </div>
+
+            <div class="phase-card">
+                <div class="phase-header" style="background-color: var(--phase3-color);" onclick="toggleAccordion(this)">
+                    <div class="phase-sidebar">
+                        <div class="phase-icon">🗓️</div>
+                        <div class="phase-name">滿 3 個月</div>
+                    </div>
+                    <div class="header-content">
+                        <h3>復健黃金期與心理調適</h3>
+                        <div class="header-meta"><span class="chevron">▼</span></div>
+                    </div>
+                </div>
+                <div class="phase-body">
+                    <a href="#" class="sub-item"><div class="sub-icon">🥗</div><div class="sub-text">慢性病飲食控制原則 (三高防護)</div></a>
+                    <a href="#" class="sub-item"><div class="sub-icon">🌧️</div><div class="sub-text">認識中風後憂鬱症狀</div></a>
+                    <a href="#" class="sub-item"><div class="sub-icon">☕</div><div class="sub-text">照顧者壓力調適與喘息服務</div></a>
+                </div>
+            </div>
+
+            <div class="phase-card">
+                <div class="phase-header" style="background-color: var(--phase4-color);" onclick="toggleAccordion(this)">
+                    <div class="phase-sidebar">
+                        <div class="phase-icon">🏆</div>
+                        <div class="phase-name">滿 6 個月</div>
+                    </div>
+                    <div class="header-content">
+                        <h3>重返生活與社區參與</h3>
+                        <div class="header-meta"><span class="chevron">▼</span></div>
+                    </div>
+                </div>
+                <div class="phase-body">
+                    <a href="#" class="sub-item"><div class="sub-icon">💼</div><div class="sub-text">重返職場評估與職務再設計</div></a>
+                    <a href="#" class="sub-item"><div class="sub-icon">🤝</div><div class="sub-text">社區融合與病友支持團體</div></a>
+                    <a href="#" class="sub-item"><div class="sub-icon">💳</div><div class="sub-text">身心障礙證明後續展延須知</div></a>
+                </div>
+            </div>
+
+            <div class="phase-card">
+                <div class="phase-header" style="background-color: var(--phase1-color);" onclick="toggleAccordion(this)">
+                    <div class="phase-sidebar">
+                        <div class="phase-icon">🏥</div>
+                        <div class="phase-name">住院期</div>
+                    </div>
+                    <div class="header-content">
+                        <h3>急性期照護與疾病認識</h3>
+                        <div class="header-meta">
+                            <span class="badge read">已完成</span>
+                            <span class="chevron">▼</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="phase-body">
+                    <a href="#" class="sub-item"><div class="sub-icon">🧠</div><div class="sub-text">認識缺血性中風成因</div><div class="badge read">已讀</div></a>
+                    <a href="#" class="sub-item"><div class="sub-icon">⚠️</div><div class="sub-text">預防急性期常見併發症 (肺炎/感染)</div><div class="badge read">已讀</div></a>
+                    <a href="#" class="sub-item"><div class="sub-icon">📉</div><div class="sub-text">看懂生命徵象與抽血數據</div><div class="badge read">已讀</div></a>
+                </div>
+            </div>
+
+        </section>
+
+        <section class="category-menu d-none" id="content-skills">
+            
+            <div class="phase-card open">
+                <div class="phase-header" style="background-color: var(--phase2-color);" onclick="toggleAccordion(this)">
+                    <div class="phase-sidebar"><div class="phase-icon">🏡</div><div class="phase-name">出院準備</div><div class="current-label" style="color: var(--phase2-color);">目前階段</div></div>
+                    <div class="header-content">
+                        <h3>無障礙與居家照護技術</h3>
+                        <div class="header-meta"><span class="badge">3 未讀</span><span class="chevron">▼</span></div>
+                    </div>
+                </div>
+                <div class="phase-body">
+                    <a href="#" class="sub-item"><div class="sub-icon">🦽</div><div class="sub-text">輪椅安全轉位教學 (床到輪椅)</div><div class="badge">必讀</div></a>
+                    <a href="#" class="sub-item"><div class="sub-icon">🛁</div><div class="sub-text">居家浴室防滑與扶手安裝建議</div><div class="badge">未讀</div></a>
+                    <a href="#" class="sub-item"><div class="sub-icon">🥣</div><div class="sub-text">吞嚥困難飲食製備技巧</div><div class="badge">未讀</div></a>
+                    <a href="#" class="sub-item"><div class="sub-icon">🩹</div><div class="sub-text">鼻胃管或尿管居家清潔須知</div><div class="badge read">已讀</div></a>
+                </div>
+            </div>
+
+            <div class="phase-card">
+                <div class="phase-header" style="background-color: var(--phase3-color);" onclick="toggleAccordion(this)">
+                    <div class="phase-sidebar"><div class="phase-icon">🗓️</div><div class="phase-name">滿 3 個月</div></div>
+                    <div class="header-content"><h3>生活自理與省力技巧</h3><div class="header-meta"><span class="chevron">▼</span></div></div>
+                </div>
+                <div class="phase-body">
+                    <a href="#" class="sub-item"><div class="sub-icon">👕</div><div class="sub-text">單手穿脫衣物技巧示範</div></a>
+                    <a href="#" class="sub-item"><div class="sub-icon">🚶</div><div class="sub-text">預防跌倒實務與起身技巧</div></a>
+                    <a href="#" class="sub-item"><div class="sub-icon">🚿</div><div class="sub-text">坐姿洗澡省力法與安全須知</div></a>
+                </div>
+            </div>
+
+            <div class="phase-card">
+                <div class="phase-header" style="background-color: var(--phase4-color);" onclick="toggleAccordion(this)">
+                    <div class="phase-sidebar"><div class="phase-icon">🏆</div><div class="phase-name">滿 6 個月</div></div>
+                    <div class="header-content"><h3>進階活動與外出技巧</h3><div class="header-meta"><span class="chevron">▼</span></div></div>
+                </div>
+                <div class="phase-body">
+                    <a href="#" class="sub-item"><div class="sub-icon">🦯</div><div class="sub-text">進階輔具 (如四腳拐) 正確使用法</div></a>
+                    <a href="#" class="sub-item"><div class="sub-icon">🚦</div><div class="sub-text">外出交通安全與過馬路注意事項</div></a>
+                </div>
+            </div>
+
+            <div class="phase-card">
+                <div class="phase-header" style="background-color: var(--phase1-color);" onclick="toggleAccordion(this)">
+                    <div class="phase-sidebar"><div class="phase-icon">🏥</div><div class="phase-name">住院期</div></div>
+                    <div class="header-content"><h3>基礎擺位與預防萎縮</h3><div class="header-meta"><span class="badge read">已完成</span><span class="chevron">▼</span></div></div>
+                </div>
+                <div class="phase-body">
+                    <a href="#" class="sub-item"><div class="sub-icon">🛏️</div><div class="sub-text">正確的患側與健側翻身擺位</div><div class="badge read">已讀</div></a>
+                    <a href="#" class="sub-item"><div class="sub-icon">💪</div><div class="sub-text">肢體被動關節活動操作指南</div><div class="badge read">已讀</div></a>
+                    <a href="#" class="sub-item"><div class="sub-icon">🗣️</div><div class="sub-text">預防嗆咳的進食姿勢調整</div><div class="badge read">已讀</div></a>
+                </div>
+            </div>
+
+        </section>
+
+        <section class="category-menu d-none" id="content-scales">
+            
+            <div class="phase-card open">
+                <div class="phase-header" style="background-color: var(--phase2-color);" onclick="toggleAccordion(this)">
+                    <div class="phase-sidebar"><div class="phase-icon">🏡</div><div class="phase-name">出院準備</div><div class="current-label" style="color: var(--phase2-color);">目前階段</div></div>
+                    <div class="header-content">
+                        <h3>出院準備功能與品質評估</h3>
+                        <div class="header-meta"><span class="badge">1 未評</span><span class="chevron">▼</span></div>
+                    </div>
+                </div>
+                <div class="phase-body">
+                    <a href="#" class="sub-item"><div class="sub-icon">📊</div><div class="sub-text">出院前 mRS 失能程度評估</div><div class="badge read">已評</div></a>
+                    <a href="#" class="sub-item"><div class="sub-icon">📋</div><div class="sub-text">出院前 EQ-5D 生活品質基準</div><div class="badge">待評估</div></a>
+                    <a href="#" class="sub-item"><div class="sub-icon">📝</div><div class="sub-text">照顧者負荷初步篩檢 (CSI)</div><div class="badge read">已評</div></a>
+                </div>
+            </div>
+
+            <div class="phase-card">
+                <div class="phase-header" style="background-color: var(--phase3-color);" onclick="toggleAccordion(this)">
+                    <div class="phase-sidebar"><div class="phase-icon">🗓️</div><div class="phase-name">滿 3 個月</div></div>
+                    <div class="header-content"><h3>復健進度與心理狀態追蹤</h3><div class="header-meta"><span class="chevron">▼</span></div></div>
+                </div>
+                <div class="phase-body">
+                    <a href="#" class="sub-item"><div class="sub-icon">📊</div><div class="sub-text">滿3個月 mRS 失能程度追蹤</div></a>
+                    <a href="#" class="sub-item"><div class="sub-icon">📋</div><div class="sub-text">滿3個月 EQ-5D 生活品質追蹤</div></a>
+                    <a href="#" class="sub-item"><div class="sub-icon">😔</div><div class="sub-text">中風後憂鬱量表 (PHQ-9)</div></a>
+                </div>
+            </div>
+
+            <div class="phase-card">
+                <div class="phase-header" style="background-color: var(--phase4-color);" onclick="toggleAccordion(this)">
+                    <div class="phase-sidebar"><div class="phase-icon">🏆</div><div class="phase-name">滿 6 個月</div></div>
+                    <div class="header-content"><h3>總結性成效與獨立性評估</h3><div class="header-meta"><span class="chevron">▼</span></div></div>
+                </div>
+                <div class="phase-body">
+                    <a href="#" class="sub-item"><div class="sub-icon">📊</div><div class="sub-text">滿半年 mRS 失能程度總評</div></a>
+                    <a href="#" class="sub-item"><div class="sub-icon">📋</div><div class="sub-text">滿半年 EQ-5D 生活品質總評</div></a>
+                    <a href="#" class="sub-item"><div class="sub-icon">🏃</div><div class="sub-text">巴氏量表 (日常生活活動能力)</div></a>
+                </div>
+            </div>
+
+            <div class="phase-card">
+                <div class="phase-header" style="background-color: var(--phase1-color);" onclick="toggleAccordion(this)">
+                    <div class="phase-sidebar"><div class="phase-icon">🏥</div><div class="phase-name">住院期</div></div>
+                    <div class="header-content"><h3>初期生理與活動力篩檢</h3><div class="header-meta"><span class="badge read">已完成</span><span class="chevron">▼</span></div></div>
+                </div>
+                <div class="phase-body">
+                    <a href="#" class="sub-item"><div class="sub-icon">💧</div><div class="sub-text">吞嚥功能初步篩檢 (EAT-10)</div><div class="badge read">紀錄</div></a>
+                    <a href="#" class="sub-item"><div class="sub-icon">💪</div><div class="sub-text">早期活動力與跌倒風險評估</div><div class="badge read">紀錄</div></a>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <nav class="bottom-nav">
+        <button class="active"><span class="icon">📖</span>首頁</button>
+        <button><span class="icon">💬</span>聯絡個管師</button>
+        <button><span class="icon">⚙️</span>設定</button>
+    </nav>
+
+    <script>
+        const timeLabels = ['急性期', '滿1個月', '滿3個月', '滿6個月'];
+        let vasChartInstance, eq5dChartInstance, mrsChartInstance;
+        
+        function initCharts() {
+            // 1. EQ-VAS
+            const ctxVas = document.getElementById('vasChart').getContext('2d');
+            vasChartInstance = new Chart(ctxVas, {
+                type: 'line',
+                data: {
+                    labels: timeLabels,
+                    datasets: [{
+                        label: 'VAS 分數', data: [40, 75, null, null], 
+                        borderColor: '#4CAF50', backgroundColor: 'rgba(76, 175, 80, 0.15)',
+                        borderWidth: 2, pointBackgroundColor: '#4CAF50', pointRadius: 4, fill: true, tension: 0.3
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { display: false } },
+                        y: { min: 0, max: 100, ticks: { stepSize: 25, callback: function(value) { if (value === 100) return '😃 100'; if (value === 50) return '😐 \u200750'; if (value === 0) return '🤒 \u2007\u20070'; return value; } }, border: { display: false } }
+                    }
+                }
+            });
+
+            // 2. EQ-5D
+            const ctxEq5d = document.getElementById('eq5dChart').getContext('2d');
+            eq5dChartInstance = new Chart(ctxEq5d, {
+                type: 'line',
+                data: {
+                    labels: timeLabels,
+                    datasets: [{
+                        label: 'EQ-5D 總分', data: [12, 21, null, null], 
+                        borderColor: '#5C6BC0', backgroundColor: 'rgba(92, 107, 192, 0.15)',
+                        borderWidth: 2, pointBackgroundColor: '#5C6BC0', pointRadius: 4, fill: true, tension: 0.3
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { display: false } },
+                        y: { min: 0, max: 25, ticks: { stepSize: 5, callback: function(value) { if (value === 25) return '🌟 25'; if (value === 10) return '😐 10'; if (value === 0) return '⚠️ \u2007\u20070'; return value; } }, border: { display: false } }
+                    }
+                }
+            });
+
+            // 3. mRS
+            const ctxMrs = document.getElementById('mrsChart').getContext('2d');
+            mrsChartInstance = new Chart(ctxMrs, {
+                type: 'line',
+                data: {
+                    labels: timeLabels,
+                    datasets: [{
+                        label: 'mRS 分數', data: [4, 2, null, null], 
+                        borderColor: '#00796B', backgroundColor: 'rgba(0, 121, 107, 0.1)',
+                        borderWidth: 2, pointBackgroundColor: '#00796B', pointRadius: 4, fill: true, tension: 0.3
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { display: false } },
+                        y: { min: 0, max: 6, ticks: { stepSize: 1, callback: function(value) { if (value === 0) return '😃 0'; if (value === 3) return '🩼 3'; if (value === 6) return '🛌 6'; return value; } }, border: { display: false } }
+                    }
+                }
+            });
+        }
+
+        window.onload = initCharts;
+
+        function switchChart(type) {
+            const btnVas = document.getElementById('btn-vas');
+            const btnEq5d = document.getElementById('btn-eq5d');
+            const btnMrs = document.getElementById('btn-mrs');
+            
+            const wrapVas = document.getElementById('vas-wrapper');
+            const wrapEq5d = document.getElementById('eq5d-wrapper');
+            const wrapMrs = document.getElementById('mrs-wrapper');
+
+            btnVas.classList.remove('active-vas'); btnEq5d.classList.remove('active-eq5d'); btnMrs.classList.remove('active-mrs');
+            wrapVas.classList.add('d-none'); wrapEq5d.classList.add('d-none'); wrapMrs.classList.add('d-none');
+
+            if (type === 'vas') { btnVas.classList.add('active-vas'); wrapVas.classList.remove('d-none'); if(vasChartInstance) vasChartInstance.resize(); } 
+            else if (type === 'eq5d') { btnEq5d.classList.add('active-eq5d'); wrapEq5d.classList.remove('d-none'); if(eq5dChartInstance) eq5dChartInstance.resize(); } 
+            else if (type === 'mrs') { btnMrs.classList.add('active-mrs'); wrapMrs.classList.remove('d-none'); if(mrsChartInstance) mrsChartInstance.resize(); }
+        }
+
+        function switchTabContent(tabName) {
+            const tabs = ['knowledge', 'skills', 'scales'];
+            tabs.forEach(t => {
+                document.getElementById('tab-btn-' + t).classList.remove('active');
+                document.getElementById('content-' + t).classList.add('d-none');
+            });
+            document.getElementById('tab-btn-' + tabName).classList.add('active');
+            document.getElementById('content-' + tabName).classList.remove('d-none');
+        }
+
+        function toggleAccordion(headerElement) {
+            const card = headerElement.closest('.phase-card');
+            if (card.classList.contains('open')) {
+                card.classList.remove('open');
+            } else {
+                const siblings = card.parentElement.querySelectorAll('.phase-card');
+                siblings.forEach(sibling => sibling.classList.remove('open'));
+                card.classList.add('open');
+            }
+        }
+    </script>
+</body>
+</html>
